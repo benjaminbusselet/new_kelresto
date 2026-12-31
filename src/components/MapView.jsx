@@ -1,10 +1,28 @@
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import PropTypes from "prop-types";
 import L from "leaflet";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
 import restaurants from "../data/restaurants.json";
 import "./MapView.css";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+// Leaflet cannot find its own marker images once the site is built by Vite
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconUrl: markerIcon,
+  iconRetinaUrl: markerIcon2x,
+  shadowUrl: markerShadow,
+});
 
 // Fonction pour normaliser les noms
 const normalizeName = (name) => {
@@ -46,7 +64,7 @@ const RestaurantMarker = ({ restaurant }) => {
           style={{ width: "100%", borderRadius: "8px" }}
         />
         <br />
-        {restaurant.cuisine}
+        {restaurant.cuisines.join(", ")}
         <br />
         {restaurant.address}
       </Popup>
@@ -54,28 +72,53 @@ const RestaurantMarker = ({ restaurant }) => {
   );
 };
 
-const MapView = ({ onMapReady }) => {
+RestaurantMarker.propTypes = {
+  restaurant: PropTypes.shape({
+    name: PropTypes.string.isRequired,
+    latitude: PropTypes.number.isRequired,
+    longitude: PropTypes.number.isRequired,
+    cuisines: PropTypes.arrayOf(PropTypes.string).isRequired,
+    address: PropTypes.string,
+  }).isRequired,
+};
+
+// Shows the user's position once the browser has found it
+const UserMarker = () => {
+  const [position, setPosition] = useState(null);
+  const markerRef = useRef(null);
+
+  // The popup is attached to the marker only after rendering
+  useEffect(() => {
+    markerRef.current?.openPopup();
+  }, [position]);
+
+  useMapEvents({
+    locationfound: (e) => setPosition(e.latlng),
+    locationerror: (error) => {
+      console.error("Erreur de localisation :", error);
+      alert("Impossible de trouver votre position.");
+    },
+  });
+
+  return position ? (
+    <Marker position={position} ref={markerRef}>
+      <Popup>Vous êtes ici</Popup>
+    </Marker>
+  ) : null;
+};
+
+const MapView = () => {
   const [tileLayer, setTileLayer] = useState("standard");
 
   const handleLayerSwitch = (layer) => {
     setTileLayer(layer);
   };
 
-  const map = useMap();
+  // Filled in by MapContainer: useMap() only works inside it
+  const [map, setMap] = useState(null);
 
   const handleLocate = () => {
-    map.locate({ setView: true, maxZoom: 20 });
-
-    map.on("locationfound", (e) => {
-      const { lat, lng } = e.latlng;
-      console.log(`Position trouvée : ${lat}, ${lng}`); // Log de la position
-      L.marker([lat, lng]).addTo(map).bindPopup("Vous êtes ici").openPopup();
-    });
-
-    map.on("locationerror", (error) => {
-      console.error("Erreur de localisation :", error); // Log de l'erreur
-      alert("Impossible de trouver votre position.");
-    });
+    map?.locate({ setView: true, maxZoom: 20 });
   };
 
   return (
@@ -99,7 +142,7 @@ const MapView = ({ onMapReady }) => {
         center={[43.65, 7.15]}
         zoom={10}
         className="map-container"
-        whenCreated={onMapReady}
+        ref={setMap}
       >
         {tileLayer === "standard" && (
           <TileLayer
@@ -120,14 +163,10 @@ const MapView = ({ onMapReady }) => {
             <RestaurantMarker key={restaurant.id} restaurant={restaurant} />
           ))}
 
-        <LocateUser />
+        <UserMarker />
       </MapContainer>
     </div>
   );
-};
-
-MapView.propTypes = {
-  onMapReady: PropTypes.func,
 };
 
 export { MapView };

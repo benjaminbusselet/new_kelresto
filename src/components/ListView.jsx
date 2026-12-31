@@ -1,4 +1,4 @@
-import React from "react";
+import PropTypes from "prop-types";
 import restaurants from "../data/restaurants.json";
 import "./ListView.css";
 
@@ -79,6 +79,15 @@ const ListView = ({ filter, filters }) => {
       })}
     </div>
   );
+};
+
+ListView.propTypes = {
+  filter: PropTypes.string.isRequired,
+  filters: PropTypes.shape({
+    city: PropTypes.string,
+    price_range: PropTypes.string,
+    cuisines: PropTypes.string,
+  }).isRequired,
 };
 
 export default ListView;
